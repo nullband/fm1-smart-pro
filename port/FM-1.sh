@@ -21,6 +21,8 @@ export FM1_KNULLI_LAYOUT=1
 # The new engine runs every firmware by default; FM1_ENGINE=upstream
 # (or 0) runs upstream's emulator instead.
 export FM1_THREADED_CORE1="${FM1_THREADED_CORE1:-1}"
+# Smart Pro: fewer hand-overs between the two emulated cores (1024 in the binary): about 10% less work.
+export FM1_SLICE="${FM1_SLICE:-2048}"
 # Experiments, untested on the Brick:
 # - the emulator thread and the core 1 worker each on a core of their own, at nice -10
 #   (FM1_PIN=0 turns this off; FM1_NICE=<n> changes the nice value; FM1_RT=<1..99> uses SCHED_FIFO)

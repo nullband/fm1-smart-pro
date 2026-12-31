@@ -26,6 +26,7 @@ sets a value the binary would not, both are given. Every launch writes a `Switch
 | `FM1_ENG_REP` | on | `0`: `rep` loop bodies through the interpreter. |
 | `FM1_ENG_PROF` | off | Sample every 1 ms of CPU time whether the emulator thread is in translated code, and report it in the `Engine:` line. |
 | `FM1_MHZ` | 240 | Guest clock in MHz (40–480) for every firmware. |
+| `FM1_SLICE` | 1024 (`FM-1.sh`: 2048) | Instructions core 0 runs before core 1 gets its turn (at least 64). More means fewer hand-overs. |
 | `FM1_NO_JIT` | off | Set: upstream's interpreter instead of its JIT (upstream path). |
 
 With the engine on, the port also sets `FM1_CORE1_THROUGH=0` unless it is set, so that core 1's

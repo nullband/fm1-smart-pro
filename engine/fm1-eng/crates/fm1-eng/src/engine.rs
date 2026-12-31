@@ -1275,8 +1275,8 @@ fn inline_io() -> Option<&'static trans::InlineIo> {
             });
             // (M2d) GPIO port A's output word and P33's CON written in code (the offsets the
             // emitters' immediate forms reach; else through the helper as before)
-            inl.gpio = fm1_soc::Soc::jit_gpio_a().filter(|g| g.pa_out % 4 == 0 && g.pa_out < 16384 && g.sr_shift % 2 == 0 && g.sr_shift < 8192 && g.ph_out % 4 == 0 && g.ph_out < 16384).map(|g| trans::GpioA {
-                fast: g.fast, periph: g.periph, pa_out: g.pa_out, sr_shift: g.sr_shift, sfr_ptr: g.sfr_ptr, ph_out: g.ph_out,
+            inl.gpio = fm1_soc::Soc::jit_gpio_a().filter(|g| g.pa_out % 4 == 0 && g.pa_out < 16384 && g.sr_shift % 2 == 0 && g.sr_shift < 8192 && g.ph_out % 4 == 0 && g.ph_out < 16384 && g.pa_pu % 4 == 0 && g.pa_pu < 16384).map(|g| trans::GpioA {
+                fast: g.fast, periph: g.periph, pa_out: g.pa_out, sr_shift: g.sr_shift, sfr_ptr: g.sfr_ptr, ph_out: g.ph_out, pa_pu: g.pa_pu,
             });
             inl.p33 = fm1_soc::Soc::jit_p33().filter(|q| q.con % 4 == 0 && q.con < 16384 && q.dat % 4 == 0 && q.dat < 16384 && q.step < 4096 && q.cmd < 4096 && q.addr % 2 == 0 && q.addr < 8192 && q.regs % 8 == 0 && q.regs < 32768).map(|q| trans::P33Port {
                 p33: q.p33, con: q.con, dat: q.dat, step: q.step, cmd: q.cmd, addr: q.addr, regs: q.regs,

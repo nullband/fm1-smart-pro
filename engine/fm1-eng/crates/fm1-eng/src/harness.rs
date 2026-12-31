@@ -10,6 +10,19 @@ pub fn machine(pkg: &[u8], jit: bool, ms: u64) -> Result<Machine, String> {
     let stock = stock_from_package(pkg, None)?;
     let mut m = Machine::from_stock(stock, &Options { jit, sfc: true, mhz: 240, ..Options::default() });
     m.soc.loop_skip.enabled = false;
+    // (ENG_FLASH=<file>: a saved memory; ENG_PC=<n>: program change n at 4.8 s and C3 E3 G3 C4 held from 5.5 s, no played notes)
+    if let Some(f) = std::env::var_os("ENG_FLASH") {
+        m.soc.restore_flash(&std::fs::read(f).map_err(|e| e.to_string())?);
+    }
+    if let Some(p) = std::env::var("ENG_PC").ok().and_then(|v| v.parse::<u8>().ok()) {
+        let mut at = |ms: u64, bytes: &[u8]| for &b in bytes {
+            let t = m.soc.periph.cycle_of_ms(ms);
+            m.soc.periph.script.push_back((t, Action::Midi { b }));
+        };
+        at(4800, &[0xc0, p]);
+        at(5500, &[0x90, 48, 100, 0x90, 52, 100, 0x90, 55, 100, 0x90, 60, 100]);
+        return Ok(m);
+    }
     let mut i = 0u64;
     while 1000 + i * 250 < ms {
         let id = 21 + ((i * 5) % 12) as u8;

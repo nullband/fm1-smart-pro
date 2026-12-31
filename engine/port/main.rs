@@ -918,6 +918,16 @@ fn test_keys(machine: &mut Machine, base_ms: u64) {
                 }
             }
         }
+        // (testing: `pc:<n>`: MIDI program change n at 5 s, then C3 E3 G3 C4 held from 6 s)
+        Some(m) if m.starts_with("pc:") => {
+            let n = m[3..].parse::<u8>().unwrap_or(0) & 127;
+            for (ms, bytes) in [(5000u64, vec![0xc0u8, n]), (6000, vec![0x90, 48, 100, 0x90, 52, 100, 0x90, 55, 100, 0x90, 60, 100])] {
+                let at = machine.soc.periph.cycle_of_ms(base_ms + ms);
+                for b in bytes {
+                    machine.soc.periph.script.push_back((at, Action::Midi { b }));
+                }
+            }
+        }
         // (testing: no scripted input, whatever the launcher set)
         Some("none") => {}
         // (testing: hold three notes from 0.8 s on, as the benchmarks do)

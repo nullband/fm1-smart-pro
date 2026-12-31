@@ -37,7 +37,7 @@ impl Rng {
 fn word(r: &mut Rng) -> u32 {
     match r.below(9) {
         0..=3 => DATA.0 + r.below(DATA.1 - DATA.0 - 64) & if r.below(2) == 0 { !3 } else { !0 },
-        4 => r.below(64),
+        4 => match r.below(4) { 0 => (r.below(64)).wrapping_neg(), 1 => 0x7ff0 + r.below(32), 2 => 0xffff_7ff0 + r.below(32), _ => r.below(64) },
         5 => 0x10000 + r.below(0x50000) & !3,
         // (M2d) floats an FPU op treats apart: the zeros, NaNs, infinities, equal numbers
         6 => [0, 0x8000_0000, 0x7f80_0001, 0xffc0_0000, 0x7f80_0000, 0xff80_0000, 0x3f80_0000, 0xbf80_0000][r.below(8) as usize],
@@ -79,6 +79,22 @@ fn main() {
                 _ => o += 2,
             }
         }
+    }
+    // (Smart Pro version) FM1_L0_ADD=1: the pair divides, and sat16 as `sat16_raw` takes it, whether
+    // or not a package has them
+    let mut encs = encs;
+    if std::env::var("FM1_L0_ADD").is_ok_and(|v| v == "1") {
+        for x in 0..256u32 {
+            for y in 0..16u32 {
+                let w = 0xe1f6 | (y & 14) << 20 | (x & 0xff) << 24;
+                encs.push(w.to_le_bytes().to_vec());
+            }
+            for u in 0..2u32 {
+                encs.push((0xe078 | u << 16 | x << 24).to_le_bytes().to_vec());
+            }
+        }
+        encs.sort();
+        encs.dedup();
     }
     eprintln!("{} distinct encodings from {} packages", encs.len(), pkgs.len());
     // ---- the machines: a Soc and a Cpu each, RAM code at CODE
@@ -137,7 +153,7 @@ fn main() {
             continue;
         }
         let v = by_kind.entry(k.clone()).or_default();
-        if v.len() >= 400 {
+        if v.len() >= if std::env::var_os("FM1_L0_ADD").is_some() { 6000 } else { 400 } {
             continue;
         }
         v.push(e.clone());

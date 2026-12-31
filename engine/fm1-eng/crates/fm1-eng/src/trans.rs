@@ -98,6 +98,7 @@ pub struct GpioA {
     pub sr_shift: u32,
     pub sfr_ptr: u32,
     pub ph_out: u32,
+    pub pa_pu: u32,
 }
 pub const GPIO_A: u32 = 0x50000;
 /// (M2d) GPIO port H's output word (the FM-1's LED lines PH6, PH9)
@@ -308,7 +309,7 @@ pub fn native(f: &Fast) -> bool {
     match f {
         Fast::BrI { cond, .. } | Fast::BrR { cond, .. } => cond_c(*cond).is_some() || fcond_c(*cond).is_some(),
         Fast::DecBr { cond, .. } => cond_c(*cond).is_some(),
-        Fast::Un { k, .. } => *k <= 4,
+        Fast::Un { .. } => true,
         // (M2d: fmin / fmax, 5 / 6, too; their flags as any op's, through the flags helper)
         Fast::FOp { op, .. } => *op != 4 && (*op <= 8 || *op & 0xf == 0xf),
         Fast::Raw { route, raw } => match route {
@@ -345,7 +346,7 @@ pub fn native(f: &Fast) -> bool {
 
 /// (M2b) The register-pair ops (`Raw` route 21) translated in line: shifts and rotates of a pair
 /// by an immediate or a register, and the 32x32→64 multiplies (plain, accumulate, subtract). The
-/// saturating shift (op 1), the narrowing shifts (`de`/`df`) and the divide stay in the escape.
+/// saturating shift (op 1) and the narrowing shift by a register (`df`) stay in the escape.
 pub fn pair_native(raw: u32) -> bool {
     match raw & 0xff {
         0xd0 => (raw >> 26) & 3 != 1,
@@ -353,6 +354,8 @@ pub fn pair_native(raw: u32) -> bool {
         0xf8 | 0xfc | 0xfe | 0xd4 | 0xdc => true,
         // (M2c) the pair shifted by an immediate and saturated into one register
         0xde => true,
+        // (Smart Pro version) a pair divided by a register: SHRUB 2.90 runs 20,000 a second and more
+        0xf6 => true,
         _ => false,
     }
 }
@@ -1006,6 +1009,65 @@ impl<'a> Tr<'a> {
         self.a.ldst_reg(2, 0, val, 0, 1, 3);
         let d = back as i32 - self.a.pos() as i32;
         self.a.b(d);
+    }
+
+    /// (Smart Pro version) A word read-modify-write (or a plain store, `RMW_MOV`) by w2 of a GPIO
+    /// port's DIR, DIE, PU or PD at w`addr`, in place: SFR words that nothing reacts to
+    /// (`Periph::write` keeps no time and raises nothing for them, `Soc::write32_slow` stores the
+    /// word), but that port A's PU is also kept in the Periph; port A's DIR stays with the helper.
+    /// SHRUB sets its matrix pins up so 140,000 times a second. On to `back` when done; any other
+    /// word falls through, w2 and w`addr` untouched. x0, x1, x3.
+    fn gpio_cfg_rmw(&mut self, g: &GpioA, addr: R, code: u32, back: usize) {
+        assert!(![0, 1, 2, 3].contains(&addr));
+        let mut out: Vec<usize> = vec![];
+        self.a.movw(0, GPIO_A);
+        self.a.sub(0, addr, 0);
+        self.a.addsub_imm(false, true, true, ZR, 0, 0x200, false);
+        out.push(self.a.pos());
+        self.a.bcond(C::Hs, 0);
+        assert!(self.a.logic_imm(false, 3, ZR, 0, 3));
+        out.push(self.a.pos());
+        self.a.bcond(C::Ne, 0);
+        // which of a port's words: DIE, PU, PD of port A; DIR, DIE, PU, PD of the others
+        self.a.movz(false, 1, 0b11_1000, 0);
+        self.a.movz(false, 3, 0b11_1100, 0);
+        self.a.addsub_imm(false, true, true, ZR, 0, 0x40, false);
+        self.a.csel(1, 1, 3, C::Lo);
+        self.a.bfx(false, 3, 0, 2, 4);
+        self.a.shiftv(false, 1, 1, 1, 3);
+        out.push(self.a.pos());
+        self.a.tbz(false, 1, 0, 0);
+        self.a.ldr_x(0, CTX, 240);
+        self.a.movx(1, g.fast as u64);
+        self.a.ldst_reg(2, 1, 1, 0, 1, 3);
+        out.push(self.a.pos());
+        self.a.cbz(false, false, 1, 0);
+        if code == RMW_MOV {
+            self.a.mov(false, 3, 2);
+        } else {
+            self.a.movx(1, g.sfr_ptr as u64);
+            self.a.ldst_reg(3, 1, 0, 0, 1, 3);
+            self.a.ldst_reg(2, 1, 3, 0, addr, 2);
+            self.alu(rmw_op(code), 3, 3, Rhs::R(2));
+        }
+        self.a.ldr_x(0, CTX, 240);
+        self.a.movx(1, g.sfr_ptr as u64);
+        self.a.ldst_reg(3, 1, 0, 0, 1, 3);
+        self.a.ldst_reg(2, 0, 3, 0, addr, 2);
+        self.a.movw(0, GPIO_A + 0x10);
+        self.a.cmp(addr, 0);
+        let d = back as i32 - self.a.pos() as i32;
+        self.a.bcond(C::Ne, d);
+        self.a.ldr_x(0, CTX, 240);
+        self.a.movx(1, g.periph as u64);
+        self.a.add64(0, 0, 1);
+        assert!(self.a.ldst_uimm(2, 0, 3, 0, g.pa_pu));
+        let d = back as i32 - self.a.pos() as i32;
+        self.a.b(d);
+        let here = self.a.pos();
+        for p in out {
+            self.a.fix(p, here);
+        }
     }
 
     /// (M2d) A word store of w`val` to GPIO port H's output (0x501C0) in place, where its LED
@@ -1814,7 +1876,22 @@ impl<'a> Tr<'a> {
                         self.a.csel(rd, 0, 1, C::Ge);
                     }
                     3 => self.a.rev(rd, rs),
-                    _ => self.a.clz(rd, rs),
+                    4 => self.a.clz(rd, rs),
+                    5 => {
+                        // (Smart Pro version) sat16 (s): its low half if that is all of it, else
+                        // the sign's limit (up to 300,000 a second in SHRUB 2.90's presets)
+                        self.a.bfx(true, 0, rs, 0, 16);
+                        self.a.asr_imm(1, rs, 31);
+                        assert!(self.a.logic_imm(false, 2, 1, 1, 0x7fff));
+                        self.a.addsub_reg(false, true, true, ZR, 0, rs, 0, 0);
+                        self.a.csel(rd, 0, 1, C::Eq);
+                    }
+                    _ => {
+                        // sat16 (u): min(x, 65535)
+                        self.a.movz(false, 1, 0xffff, 0);
+                        self.a.addsub_reg(false, true, true, ZR, rs, 1, 0, 0);
+                        self.a.csel(rd, rs, 1, C::Ls);
+                    }
                 }
                 CL_ALU
             }
@@ -2781,6 +2858,20 @@ impl<'a> Tr<'a> {
             return;
         }
         match raw & 0xff {
+            0xf6 => {
+                // (Smart Pro version) rP = rQ / rB (u|s, bit 28): by 0 it is 0, and MIN / -1 is
+                // MIN, as arm64's divides have it; no flags
+                let q = ((raw >> 21) & 7) as u8;
+                self.a.logic_reg(false, 1, false, 0, ZR, gr(2 * q), 0, 0);
+                self.a.logic_reg(true, 1, false, 0, 0, gr(2 * q + 1), 0, 32);
+                if (raw >> 28) & 1 != 0 {
+                    self.a.bfm(true, 0, 1, rn, 0, 31);
+                    self.a.emit(0x9ac0_0c00 | 1 << 16);
+                } else {
+                    self.a.mov(false, 1, rn);
+                    self.a.udiv_x(0, 0, 1);
+                }
+            }
             0xd0 => {
                 let n = if sh == 0 { 64 } else { sh };
                 let op = (raw >> 26) & 3;
@@ -2970,6 +3061,9 @@ impl<'a> Tr<'a> {
                     }
                     // (M2d) a plain word store (`mov`) to a word code may write itself
                     let mut to_rmw: Vec<usize> = vec![];
+                    if let Some(g) = self.g.inl.and_then(|i| i.gpio).filter(|_| w == 4 && ![0, 1, 2, 3].contains(&addr) && !dbg_sw(14)) {
+                        self.gpio_cfg_rmw(&g, addr, code, back);
+                    }
                     if let Some(inl) = self.g.inl.filter(|_| w == 4 && code == RMW_MOV && ![0, 1, 3].contains(&addr)) {
                         self.special_stores(inl, addr, 2, back, &mut to_rmw);
                     }

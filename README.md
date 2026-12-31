@@ -20,24 +20,30 @@ work, built on [fm1-emu](https://github.com/joakimeriksson/fm1-emu) by Joakim Er
 - The FM-1's screen is enlarged with smooth edges, and all text uses one clean font.
 - In KEYS the notes are drawn where the buttons are on the Smart Pro.
 - F1, F2 and stick clicks are gone from the help, as the Smart Pro has none.
+- SHRUB 2.90's presets load, and heavy ones that crackled now play at full speed. `copex`, the instruction they need, is
+  [amorgan101010's work](https://github.com/joakimeriksson/fm1-emu/pull/319) for fm1-emu.
+  The speed changes are in the [changelog](CHANGELOG.md).
 
 No firmware is included and none is changed.
 
 **Install** (Smart Pro running [KNULLI](https://knulli.org))
 
-1. Download `FM-1-SmartPro-v1.1.1.zip` from the [latest release](../../releases/latest).
+1. Download `FM-1-SmartPro-v1.1.1-2.zip` from the [latest release](../../releases/latest).
 2. Unzip it onto the SD card's `roms/` folder, so that you get `roms/ports/FM-1.sh` and `roms/ports/fm1/`.
 3. Put your `.fwsc` packages into `roms/ports/fm1/firmware/`, or use the HUB tab (it needs Wi-Fi).
 4. Update the game lists, then open **FM-1** under **Ports**.
 
-If you already use noerdk's version, replace `fm1/fm1-brick` with the one from the zip. Your firmware
-and saves stay as they are.
+If you already use noerdk's version or an earlier one of this, replace `FM-1.sh` and `fm1/fm1-brick` with
+the ones from the zip. Your firmware and saves stay as they are.
 
 **Good to know**
 
 - Tried on one Smart Pro. The Smart Pro S is untested.
 - The heaviest firmwares can drop sound. noerdk's `FM1_MHZ` setting ([docs/configuration.md](docs/configuration.md))
-  can help: `export FM1_MHZ=180` near the top of `FM-1.sh` runs the emulated chip slower.
+  can help: `export FM1_MHZ=180` near the top of `FM-1.sh` runs the emulated chip slower, for every firmware.
+  It suits Crescent 2.2.0 and Niagara Drift 0.5. Leave it out for SHRUB, whose sound it changes.
+- The speed changes were tried with six firmwares, listed in the [changelog](CHANGELOG.md). If another one got
+  worse, the [previous version](../../releases/tag/v1.1.1-smartpro) is still there.
 - For a Brick or Brick Pro use [the original](https://github.com/noerdk/fm1-brick).
 - The enlarging follows AMD's FidelityFX Super Resolution 1 (MIT, [licence](licenses/FidelityFX-FSR-LICENSE)).
 

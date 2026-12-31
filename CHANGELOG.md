@@ -7,6 +7,34 @@ All notable changes to FM-1 for the TrimUI Brick. The format follows
 Releases before 1.1.1 were made while the project was developed in a private repository. Their
 entries are kept here as history; 1.1.1 is the first release from this repository.
 
+## Smart Pro version, 1.1.1-2 - 2026-12-31
+
+Changes in this fork only, on top of 1.1.1.
+
+### Added
+- `copex`, the chip's CORDIC instruction. SHRUB 2.90's presets use it and stopped the emulator without
+  it. This is [fm1-emu pull request 319](https://github.com/joakimeriksson/fm1-emu/pull/319) by
+  amorgan101010 (MIT), not merged upstream yet.
+
+### Changed (speed)
+- `sat16` and the 64-bit pair divide are translated in line instead of leaving translated code.
+- Writes to the GPIO configuration registers are done in place.
+- The LCD's DMA data is taken a row at a time.
+- Core 1's wait loops are skipped more often (`fm1-soc/src/spin.rs`).
+- `FM-1.sh` sets `FM1_SLICE=2048` (1024 in the binary): fewer hand-overs between the two cores.
+- The PGO profile was trained again, with four of SHRUB 2.90's heaviest presets and five other firmwares.
+
+### Tested
+- On one Smart Pro: heavy SHRUB 2.90 presets ran at 0.83-0.93x before; a short session after ran at 1.00x
+  (0.94x in the first 5 s, while it loaded), no crackle heard. The binary there differed only in a lower default clock for two other firmwares.
+- On a Mac: SHRUB 2.90, Crescent 2.2.0, Niagara Drift 0.5, MONODRONE 1.5, FRASIL 3.5 and Radio To Drone
+  1.2.2 run with 0 missed refills, and are SAME in lockstep (SHRUB with `FM1_HLE_C1SPIN=0`). Six SHRUB
+  presets were rendered through this engine and `FM1_ENGINE=upstream`: same level and stereo width.
+
+### Known issues
+- Other firmwares were not tried with these changes.
+- Crescent and Niagara Drift can need `FM1_MHZ=180` on the Smart Pro.
+
 ## [1.1.1] - 2026-12-30
 
 ### Changed
