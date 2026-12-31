@@ -580,6 +580,8 @@ impl Engine {
     }
 
     // ---------------------------------------------------------------- memory
+    // (Smart Pro version) kept apart from run_fast, so its profile fits both the Mac and Linux
+    #[inline(never)]
     fn ensure_mem(&mut self, soc: &mut Soc) {
         let key = (soc.ram.data.as_ptr() as usize, soc.sram2.data.as_ptr() as usize, soc.ovl.data.as_ptr() as usize, soc.xip.as_ptr() as usize);
         if self.mem.is_some() && key == self.mem_key {

@@ -63,7 +63,7 @@ cp -R ../engine/fm1-eng eng
 mkdir -p port/src port/eng
 cp ../engine/port/Cargo.toml ../engine/port/Cargo.lock ../engine/port/build.sh ../engine/port/zig-link ../engine/port/zig-link-gen port/
 cp ../engine/port/eng-Cargo.toml port/eng/Cargo.toml
-cp ../engine/port/main.rs port/src/main.rs
+cp ../engine/port/main.rs ../engine/port/smooth.rs port/src/
 cp -R ../engine/port/font port/src/font
 ln -s ../core port/core
 

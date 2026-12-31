@@ -1,3 +1,50 @@
+# FM-1 for the TrimUI Smart Pro
+
+A fork of [noerdk/fm1-brick](https://github.com/noerdk/fm1-brick) that fits its screen and buttons to the
+**TrimUI Smart Pro** (1280 x 720). The port, the engine and everything that makes it run are noerdk's
+work, built on [fm1-emu](https://github.com/joakimeriksson/fm1-emu) by Joakim Eriksson.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/smart-pro/play-knobs.png" alt="The play screen with the knobs, 1280 x 720"></td>
+<td width="50%"><img src="docs/images/smart-pro/play-keys.png" alt="The play screen with the keys"></td>
+</tr>
+</table>
+
+<sub>Drawn by the port itself with a made-up synth screen, so no firmware's screen is shown.</sub>
+
+**What is different here**
+
+- The whole 1280 x 720 screen is used: the FM-1's screen at three times its size in the middle, the
+  controls on both sides.
+- The FM-1's screen is enlarged with smooth edges, and all text uses one clean font.
+- In KEYS the notes are drawn where the buttons are on the Smart Pro.
+- F1, F2 and stick clicks are gone from the help, as the Smart Pro has none.
+
+No firmware is included and none is changed.
+
+**Install** (Smart Pro running [KNULLI](https://knulli.org))
+
+1. Download `FM-1-SmartPro-v1.1.1.zip` from the [latest release](../../releases/latest).
+2. Unzip it onto the SD card's `roms/` folder, so that you get `roms/ports/FM-1.sh` and `roms/ports/fm1/`.
+3. Put your `.fwsc` packages into `roms/ports/fm1/firmware/`, or use the HUB tab (it needs Wi-Fi).
+4. Update the game lists, then open **FM-1** under **Ports**.
+
+If you already use noerdk's version, replace `fm1/fm1-brick` with the one from the zip. Your firmware
+and saves stay as they are.
+
+**Good to know**
+
+- Tried on one Smart Pro. The Smart Pro S is untested.
+- The heaviest firmwares can drop sound. noerdk's `FM1_MHZ` setting ([docs/configuration.md](docs/configuration.md))
+  can help: `export FM1_MHZ=180` near the top of `FM-1.sh` runs the emulated chip slower.
+- For a Brick or Brick Pro use [the original](https://github.com/noerdk/fm1-brick).
+- The enlarging follows AMD's FidelityFX Super Resolution 1 (MIT, [licence](licenses/FidelityFX-FSR-LICENSE)).
+
+Everything below is noerdk's own README, for the Brick. The zip, the pictures and the speed table in it are the original's.
+
+---
+
 <div align="center">
 
 <img src="docs/images/banner.jpg" alt="FM-1 on two Brick Pro-style handhelds, white and black, over a neon synthwave grid">

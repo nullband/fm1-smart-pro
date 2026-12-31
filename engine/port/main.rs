@@ -28,10 +28,12 @@ const LCD: u32 = 240;
 /// The screen in logical pixels (the Brick's own 1024x768): while a firmware runs, the LCD at 3.2x
 /// on the left (as before, when the logical size was 320x240) and a column for the controls right
 /// of it; the picker uses all of it.
-const SCREEN_W: u32 = 1024;
-const SCREEN_H: u32 = 768;
-const LCD_PX: u32 = 768;
-const SIDE_W: u32 = SCREEN_W - LCD_PX;
+// (Smart Pro version) 1280x720: the LCD at exactly 3x, the full height, in the middle; 280 px of
+// controls each side of it
+const SCREEN_W: u32 = 1280;
+const SCREEN_H: u32 = 720;
+const LCD_PX: u32 = 720;
+const SIDE_W: u32 = (SCREEN_W - LCD_PX) / 2;
 
 /// (u4) fm1/ui.ini: the port's own settings, `key = value` a line (the coach hint, the view, the
 /// latency).
@@ -90,7 +92,7 @@ fn main() -> Result<(), String> {
     evin::start(&dir);
     leds::init();
 
-    let mut window = video.window("FM-1", 1024, 768);
+    let mut window = video.window("FM-1", SCREEN_W, SCREEN_H);
     if std::env::var_os("FM1_WINDOWED").is_none() {
         window.fullscreen_desktop();
     }
@@ -1691,7 +1693,7 @@ enum Act {
 const SLIDE: Duration = Duration::from_millis(180);
 const FLIP: Duration = Duration::from_millis(220);
 const ZOOM: Duration = Duration::from_millis(200);
-const HUB_COLS: usize = 4;
+const HUB_COLS: usize = 5;
 const SORTS: [&str; 3] = ["Most installed", "Newest", "By name"];
 
 fn ease(t: f32) -> f32 {
@@ -2471,11 +2473,11 @@ const SMALL_H: u32 = 255;
 const SMALL_ART: i32 = 130;
 const PANEL_W: u32 = 760;
 const PANEL_H: u32 = 520;
-const CENTRE_Y: i32 = 324;
-const GRID_Y: [i32; 2] = [106, 379];
+const CENTRE_Y: i32 = 310;
+const GRID_Y: [i32; 2] = [96, 361];
 /// the strip under the cards (version pills, dots, the notice)
-const STRIP_Y: i32 = 576;
-const STRIP_H: i32 = 132;
+const STRIP_Y: i32 = 562;
+const STRIP_H: i32 = 102;
 
 /// A texture drawn from a `Surf`, and what it was drawn from.
 struct Tex<'r> {
@@ -2808,19 +2810,19 @@ impl<'r> Gallery<'r> {
         if !self.chrome.as_ref().is_some_and(|c| c.sig == sig) {
             let t0 = diag::thread_cpu_ns();
             let mut s = Surf::clear_new(SCREEN_W as usize, SCREEN_H as usize);
-            s.txt(28, 22, gfx::PX24, hc::FG, "FM-1");
-            let mut x = 150;
+            s.txt(28, 16, gfx::B34, hc::FG, "FM-1");
+            let mut x = 130;
             for (label, tab) in [("LOCAL", Tab::Local), ("HUB", Tab::Hub)] {
                 let on = tab == menu.tab;
                 // (the hub's tabs: pixel capitals, the chosen one in cyan)
-                let pw = gfx::tw(gfx::PX16, label) + 24;
+                let pw = gfx::tw(gfx::B22, label) + 24;
                 if on {
                     s.rrect(x, 22, pw, 30, 15, hc::CYAN, 255);
                 } else {
                     s.rrect(x, 22, pw, 30, 15, hc::LINE, 255);
                     s.rrect(x + 1, 23, pw - 2, 28, 14, hc::PANEL2, 255);
                 }
-                s.txt(x + 12, 29, gfx::PX16, if on { hc::BG } else { hc::DIM }, label);
+                s.txt(x + 12, 37 - gfx::line_h(gfx::B22) / 2, gfx::B22, if on { hc::BG } else { hc::DIM }, label);
                 x += pw + 10;
             }
             x = keycap(&mut s, x + 6, 36, "L1");
@@ -2843,12 +2845,12 @@ impl<'r> Gallery<'r> {
                         s.rrect(x0, y0, cw, ch, 14, hc::LINE, 255);
                         s.rrect(x0 + 1, y0 + 1, cw - 2, ch - 2, 13, hc::PANEL, 255);
                         s.rect(x0 + 14, y0 + 1, cw - 28, 4, hc::CYAN);
-                        s.txt(x0 + 28, y0 + 34, gfx::PX24, hc::FG, "NO FIRMWARE YET");
+                        s.txt(x0 + 28, y0 + 34, gfx::B34, hc::FG, "NO FIRMWARE YET");
                         for (i, line) in gfx::wrap_px(gfx::S20, "Copy .fwsc files into fm1/firmware/ on the SD card, or press R1 for the HUB: The Firmware Hub's list of FM-1 firmwares to download.", cw - 56, 6).iter().enumerate() {
                             s.txt(x0 + 28, y0 + 86 + 28 * i as i32, gfx::S20, gfx::DIM, line);
                         }
                     }
-                    hints(&mut s, 708, &[(Hint::Face(FACE_A), "Play"), (Hint::Pad, "Browse"), (Hint::Face(FACE_Y), "Info"), (Hint::Face(FACE_X), "Delete"), (Hint::Key("R1"), "Hub"), (Hint::Face(FACE_B), "Exit")]);
+                    hints(&mut s, 664, &[(Hint::Face(FACE_A), "Play"), (Hint::Pad, "Browse"), (Hint::Face(FACE_Y), "Info"), (Hint::Face(FACE_X), "Delete"), (Hint::Key("R1"), "Hub"), (Hint::Face(FACE_B), "Exit")]);
                 }
                 Tab::Hub => {
                     let (text, c) = if hub.busy {
@@ -2867,23 +2869,22 @@ impl<'r> Gallery<'r> {
                         let pw = gfx::tw(gfx::S20, &text) + gfx::tw(gfx::S20, "OFFLINE") + 18 + 12;
                         pill(&mut s, w - 28 - pw, 26, gfx::S20, "OFFLINE", hc::RED, hc::BG);
                     }
-                    let x = s.txt(34, 76, gfx::S20, gfx::FG, SORTS[menu.sort as usize]);
-                    let x = icon(&mut s, x + 14, 88, Some(FACE_X));
-                    s.txt(x, 76, gfx::S16, gfx::DIM, "sort");
+                    let x = s.txt(42, 62, gfx::S20, gfx::FG, SORTS[menu.sort as usize]);
+                    let x = icon(&mut s, x + 14, 74, Some(FACE_X));
+                    s.txt(x, 64, gfx::S16, gfx::DIM, "sort");
                     if !menu.rows.is_empty() {
-                        right(&mut s, 78, gfx::S16, gfx::DIM, &format!("{} FM-1 firmwares", menu.rows.len()));
+                        right(&mut s, 64, gfx::S16, gfx::DIM, &format!("{} FM-1 firmwares", menu.rows.len()));
                     } else {
-                        s.txt(34, 200, gfx::PX24, hc::FG, "NO HUB LIST YET");
+                        s.txt(34, 200, gfx::B34, hc::FG, "NO HUB LIST YET");
                         for (i, line) in gfx::wrap_px(gfx::S20, &format!("START reads it from The Firmware Hub (needs Wi-Fi). {}", hub.status), w - 80, 4).iter().enumerate() {
                             s.txt(34, 244 + 26 * i as i32, gfx::S20, gfx::DIM, line);
                         }
                     }
                     // (the hub's rule: its name and address where the list is shown, the licence,
                     // and what was changed)
-                    s.txt(34, 640, gfx::S16, gfx::DIM, "Firmware list: The Firmware Hub - https://thefirmwarehub.com \u{b7} licence CC BY 4.0");
-                    s.txt(34, 660, gfx::S16, gfx::DIM, "Changed here: FM-1 firmwares only, texts cut to fit.");
+                    s.txt(42, 622, gfx::S16, gfx::DIM, "Firmware list: The Firmware Hub - https://thefirmwarehub.com \u{b7} licence CC BY 4.0 \u{b7} Changed here: FM-1 firmwares only, texts cut to fit.");
                     let back = if downloading { "Cancel" } else { "Back" };
-                    hints(&mut s, 708, &[(Hint::Face(FACE_A), "Download"), (Hint::Pad, "Move"), (Hint::Face(FACE_Y), "Info"), (Hint::Face(FACE_X), "Sort"), (Hint::Key("START"), "Read list"), (Hint::Face(FACE_B), back)]);
+                    hints(&mut s, 664, &[(Hint::Face(FACE_A), "Download"), (Hint::Pad, "Move"), (Hint::Face(FACE_Y), "Info"), (Hint::Face(FACE_X), "Sort"), (Hint::Key("START"), "Read list"), (Hint::Face(FACE_B), back)]);
                 }
             }
             let old = self.chrome.take();
@@ -2896,8 +2897,7 @@ impl<'r> Gallery<'r> {
         if !self.strip.as_ref().is_some_and(|c| c.sig == sig) {
             let t0 = diag::thread_cpu_ns();
             let mut s = Surf::clear_new(SCREEN_W as usize, STRIP_H as usize);
-            let y0 = STRIP_Y;
-            match menu.tab {
+                        match menu.tab {
                 Tab::Local => {
                     if !versions.is_empty() {
                         // the versions of the family in front: up/down chooses
@@ -2914,22 +2914,22 @@ impl<'r> Gallery<'r> {
                         let total: i32 = pills.iter().map(|p| p.1 + 8).sum::<i32>() + if versions.len() > 1 { 30 + gfx::tw(gfx::S20, head) + 12 } else { 0 };
                         let mut x = (w - total).max(20) / 2;
                         if versions.len() > 1 {
-                            x = icon(&mut s, x, 598 - y0, None);
-                            x = s.txt(x, 586 - y0, gfx::S20, hc::DIM, head) + 12;
+                            x = icon(&mut s, x, 22, None);
+                            x = s.txt(x, 10, gfx::S20, hc::DIM, head) + 12;
                         }
                         for (i, (v, _)) in pills.iter().enumerate() {
                             if x > w - 60 {
                                 break;
                             }
                             let on = i == sel;
-                            x = pill(&mut s, x, 584 - y0, gfx::S20, v, if on { hc::CYAN } else { hc::PANEL2 }, if on { hc::BG } else { hc::DIM }) + 8;
+                            x = pill(&mut s, x, 8, gfx::S20, v, if on { hc::CYAN } else { hc::PANEL2 }, if on { hc::BG } else { hc::DIM }) + 8;
                         }
                     }
                     let n = menu.groups.len();
                     if n > 1 {
                         let x0 = w / 2 - (n.min(24) as i32 * 22) / 2;
                         for i in 0..n.min(24) {
-                            s.dot((x0 + 11 + 22 * i as i32) as f32, (638 - y0) as f32, if i == menu.fam { 6.0 } else { 4.5 }, if i == menu.fam { hc::CYAN } else { hc::OFF }, 255);
+                            s.dot((x0 + 11 + 22 * i as i32) as f32, 50.0, if i == menu.fam { 6.0 } else { 4.5 }, if i == menu.fam { hc::CYAN } else { hc::OFF }, 255);
                         }
                     }
                     let notice = match &waiting {
@@ -2937,7 +2937,7 @@ impl<'r> Gallery<'r> {
                         None => menu.notice.clone(),
                     };
                     for (i, line) in gfx::wrap_px(gfx::S20, &notice, w - 80, 2).iter().enumerate() {
-                        s.txt((w - gfx::tw(gfx::S20, line)) / 2, 656 - y0 + 22 * i as i32, gfx::S20, hc::WARN, line);
+                        s.txt((w - gfx::tw(gfx::S20, line)) / 2, 60 + 21 * i as i32, gfx::S20, hc::WARN, line);
                     }
                 }
                 Tab::Hub => {
@@ -2945,7 +2945,7 @@ impl<'r> Gallery<'r> {
                     if notice.is_empty() && hub.offline {
                         notice = hub.status.clone();
                     }
-                    s.txt(34, 682 - y0, gfx::S16, gfx::AMBER, &gfx::fit_px(gfx::S16, &notice, w - 68));
+                    s.txt(42, 81, gfx::S16, gfx::AMBER, &gfx::fit_px(gfx::S16, &notice, w - 68));
                 }
             }
             let old = self.strip.take();
@@ -3007,12 +3007,12 @@ impl<'r> Gallery<'r> {
         match &menu.view {
             View::List | View::Waiting { .. } => return Ok(None),
             View::Coach => {
-                title = "Playing the FM-1 on the Brick".into();
+                title = "Playing the FM-1 on the Smart Pro".into();
                 for (key, text) in [
                     ("L2", "Hold it for the FM-1's function buttons: Y X B A are EDIT ENV FX LFO, L1 R1 ARP SEQ, START REC, SELECT SAVE. A button stays down while you hold it, even after L2 is let go."),
                     ("R2", "Hold it for the knobs: the face buttons pick KNOB1-4, up/down turns. R2 while holding a function button latches it; a tap on L2 lets go of all latches."),
                     ("MENU", "The port menu: help, change buttons, play/navigate, back to the firmwares, quit. If MENU does not reach the port: L2+R2+START."),
-                    ("F1", "Back to the firmwares, saved first. F2 latches the function button you hold."),
+                    ("STICKS", "The left stick turns KNOB1 (up/down) and KNOB2 (left/right), the right stick KNOB3 and KNOB4."),
                 ] {
                     for (i, line) in gfx::wrap_px(gfx::S20, text, PANEL_W as i32 - 200, 4).into_iter().enumerate() {
                         rows.push((FG, format!("{}\t{line}", if i == 0 { key } else { "" })));
@@ -3214,7 +3214,7 @@ impl<'r> Gallery<'r> {
                 for g in order {
                     let k = g as f32 - place;
                     let near = k.abs().min(1.0);
-                    let x = if k.abs() <= 1.0 { 512.0 + k * 330.0 } else { k.signum() * (330.0 + (k.abs() - 1.0) * 270.0) + 512.0 };
+                    let x = if k.abs() <= 1.0 { 640.0 + k * 330.0 } else { k.signum() * (330.0 + (k.abs() - 1.0) * 270.0) + 640.0 };
                     let scale = 1.0 - 0.22 * near;
                     let members = &menu.groups[g];
                     let v = menu.ver.get(g).copied().unwrap_or(0).min(members.len() - 1);
@@ -3226,9 +3226,9 @@ impl<'r> Gallery<'r> {
                         let l = &picker.locals[members[v]];
                         tint = Some(accent(l.hub.as_deref(), &Art::of(&family_key(&l.name, l.hub.as_deref()), "")));
                         if let Some(z) = zoom {
-                            // into the LCD's place (the left 768 x 768)
-                            (cx, cy) = (cx + (384.0 - cx) * z, cy + (384.0 - cy) * z);
-                            (w, h) = (w + (768.0 - w) * z, h + (768.0 - h) * z);
+                            // into the LCD's place (720 x 720 in the middle)
+                            (cx, cy) = (cx + (640.0 - cx) * z, cy + (360.0 - cy) * z);
+                            (w, h) = (w + (720.0 - w) * z, h + (720.0 - h) * z);
                         }
                         if matches!(menu.view, View::Info | View::Delete | View::DeleteSave { .. }) {
                             if flip >= 0.5 {
@@ -3268,7 +3268,7 @@ impl<'r> Gallery<'r> {
                     let e = menu.rows[at].clone();
                     let progress = dl.as_ref().filter(|d| d.0 == format!("{} {}", e.name, e.version)).map(|d| (d.1, d.2));
                     let key = self.hub_card(picker, &e, progress)?;
-                    let (x, y) = (34 + (slot % HUB_COLS) as i32 * 244, GRID_Y[slot / HUB_COLS]);
+                    let (x, y) = (42 + (slot % HUB_COLS) as i32 * 244, GRID_Y[slot / HUB_COLS]);
                     let r = Rect::new(x, y, SMALL_W, SMALL_H);
                     if at == menu.hsel {
                         frame_at = Some((Rect::new(x - 4, y - 4, SMALL_W + 8, SMALL_H + 8), false));
@@ -3298,7 +3298,7 @@ impl<'r> Gallery<'r> {
         if let (Some(glow), Some(c)) = (self.glow.as_mut(), tint) {
             glow.set_color_mod(c[0], c[1], c[2]);
             glow.set_alpha_mod(40);
-            canvas.copy(glow, None, Rect::new(-160, -120, 1344, 900))?;
+            canvas.copy(glow, None, Rect::new(-200, -120, 1680, 900))?;
         }
         for (key, r, a) in &shown {
             if key.is_empty() {
@@ -3335,7 +3335,7 @@ impl<'r> Gallery<'r> {
         if let (Some((pw, ph)), Some(p)) = (panel, self.panel.as_ref()) {
             let carry = matches!(menu.view, View::Carry { .. });
             let t = progress(menu.flip, FLIP, now);
-            let (cx, cy) = (512, if carry { 0 } else { CENTRE_Y });
+            let (cx, cy) = (640, if carry { 0 } else { CENTRE_Y });
             let r = if carry {
                 // a sheet that slides up over the card
                 let y = SCREEN_H as f32 - (ph as f32 + 100.0) * ease(t);
@@ -3800,7 +3800,7 @@ impl Output {
 
     fn name(self) -> &'static str {
         match self {
-            Output::Brick => "Brick",
+            Output::Brick => "Smart Pro",
             Output::Usb => "USB",
             Output::Both => "Both",
         }
@@ -4248,8 +4248,9 @@ fn slot_of(pad: Pad) -> Option<usize> {
 /// (u1) A slot shown on this device: the sticks' and L3/R3 on a Pro, F1/F2 where they were found.
 fn slot_shown(slot: usize) -> bool {
     match slot {
-        12 | 13 | STICK0.. => PRO.load(Ordering::Relaxed),
-        14 | 15 => evin::KEYS.load(Ordering::Relaxed),
+        // (the Smart Pro: two sticks without a click, no F1/F2)
+        12..=15 => false,
+        STICK0.. => PRO.load(Ordering::Relaxed),
         _ => true,
     }
 }
@@ -4713,7 +4714,7 @@ enum Edit {
 }
 
 const EDIT_ROWS: [&str; 8] = ["Change a button", "Nothing held means", "PRESETS repeat", "R2 latches held buttons", "Stick dead zone", "Four notes start at", "Reset to default", "Done"];
-const CHOOSE_ROWS: usize = 22;
+const CHOOSE_ROWS: usize = 21;
 
 /// (u1) What is over the screen while a firmware runs.
 #[derive(Clone, Copy, PartialEq)]
@@ -5552,16 +5553,17 @@ impl Controls {
     /// (u4) The screen round the FM-1's (the hub's colours and fonts, after Roam-FM1's layout):
     /// the 14 buttons as tiles, each with the Brick combination that presses it and its LED, a
     /// status under the LCD, and the strip along the bottom: the eight knobs (KNOBS) or the
-    /// scale's eight notes (KEYS). The LCD itself is drawn over the gap at (256, 8), 512 square.
+    /// scale's eight notes (KEYS). The LCD itself is drawn over the gap in the middle, 720 square.
     /// (u4) Draws what changed since `keys` (one per part: the header, the 14 tiles, the
     /// status, the strip; all 0 draws everything) and returns the rectangles drawn.
     fn draw_chrome(&self, s: &mut Surf, keys: &mut [u64; CHROME_PARTS]) -> Vec<(i32, i32, i32, i32)> {
-        use gfx::{tw, B22, B34, PX16, S16, S20};
+        use gfx::{tw, B22, B34, S16, S20};
         use std::hash::{Hash, Hasher};
         let mut drawn = Vec::new();
         if keys.iter().all(|&k| k == 0) {
             s.clear(hc::BG);
-            s.rect(12, 604, 1000, 1, hc::LINE);
+            s.rect(12, 430, 256, 1, hc::LINE);
+            s.rect(1012, 430, 256, 1, hc::LINE);
             drawn.push((0, 0, SCREEN_W as i32, SCREEN_H as i32));
         }
         // whether part `i` (drawn from `what`) changed: then it is cleared to the background
@@ -5592,9 +5594,9 @@ impl Controls {
         let any_latched = self.latched != 0;
         let firmware = &self.file.firmware;
         if changed(s, 0, &|h| (firmware, mode, rec, any_latched).hash(h), (0, 0, SCREEN_W as i32, 40)) {
-        s.txt(16, 14, PX16, hc::CYAN, "FM-1");
-        s.txt(92, 10, S16, hc::TEXT, &gfx::fit_px(S16, &self.file.firmware, 150));
-        let mut x = 788;
+        s.txt(16, 6, B22, hc::CYAN, "FM-1");
+        s.txt(92, 10, S16, hc::TEXT, &gfx::fit_px(S16, &self.file.firmware, 176));
+        let mut x = 1012;
         x = pill(s, x, 8, S16, mode, hc::PANEL2, mode_c) + 8;
         if self.rec {
             x = pill(s, x, 8, S16, "REC", hc::RED, hc::CHIP) + 8;
@@ -5606,9 +5608,9 @@ impl Controls {
         // the tiles: the FM-1's buttons, as its panel has them left and right of its screen
         const LEFT: [u8; 7] = [8, 9, 10, 11, 12, 13, 0];
         const RIGHT: [u8; 7] = [2, 3, 4, 5, 6, 7, 1];
-        for (col, ids) in [(12, LEFT), (776, RIGHT)] {
+        for (col, ids) in [(12, LEFT), (1012, RIGHT)] {
             for (row, &id) in ids.iter().enumerate() {
-                let (x, y, w, h) = (col, 42 + row as i32 * 80, 236, 70);
+                let (x, y, w, h) = (col, 42 + row as i32 * 55, 256, 49);
                 let held = self.down[id as usize] > 0;
                 let latched = self.latched >> id & 1 != 0;
                 let combo = self.combo(id);
@@ -5634,11 +5636,11 @@ impl Controls {
                     nx0 = x + 10 + pw;
                 }
                 let cx = nx0 + (x + w - 12 - nx0) / 2;
-                let ny = if label.is_some() { y + 8 } else { y + (h - gfx::line_h(B22)) / 2 };
+                let ny = if label.is_some() { y + 3 } else { y + (h - gfx::line_h(B22)) / 2 };
                 center(s, cx, ny, B22, if dim { hc::DIM } else if name == "REC" { hc::RED } else { hc::FG }, name);
                 if let Some(l) = label {
                     let l = gfx::fit_px(S16, l, x + w - 12 - nx0);
-                    center(s, cx, y + 40, S16, hc::DIM, &l);
+                    center(s, cx, y + 27, S16, hc::DIM, &l);
                 }
                 // its LED, as bright as the firmware lights it
                 let lit = led as f32 / 8.0;
@@ -5646,7 +5648,6 @@ impl Controls {
             }
         }
         // under the LCD: what the buttons do now, and how to change it
-        let (y1, y2) = (530, 560);
         let (title, title_c, what): (&str, gfx::Rgb, String) = match layer {
             _ if self.classic => ("CLASSIC", hc::DIM, "FM1_CONTROLS=classic".into()),
             Layer::Play => ("KNOBS", hc::CYAN, "left/right choose, up/down turn".into()),
@@ -5667,54 +5668,59 @@ impl Controls {
             ("hold L2: FUNCTION".to_string(), hc::DIM)
         };
         let key = (title, &what, right, layer == base, &line2.0, line2.1);
-        if changed(s, 15, &|h| key.hash(h), (256, 522, 512, 80)) {
-        let x = s.txt(262, y1, S20, title_c, title) + 12;
-        s.txt(x, y1 + 2, S16, hc::TEXT, &gfx::fit_px(S16, &what, 762 - x));
-        if layer == base {
-            s.txt(762 - tw(S16, right), y1 + 2, S16, hc::CYAN, right);
-        }
-        s.txt(262, y2, S16, line2.1, &gfx::fit_px(S16, &line2.0, 330));
-        let zoom = "R2 SELECT: zoom   MENU: menu";
-        s.txt(762 - tw(S16, zoom), y2, S16, hc::DIM, zoom);
+        if changed(s, 15, &|h| key.hash(h), (0, 646, SCREEN_W as i32, SCREEN_H as i32 - 646)) {
+            // (left: the layer and what it does; right: how to change it)
+            s.txt(14, 650, S20, title_c, title);
+            for (i, line) in gfx::wrap_px(S16, &what, 254, 2).iter().enumerate() {
+                s.txt(14, 676 + 20 * i as i32, S16, hc::TEXT, line);
+            }
+            if layer == base {
+                s.txt(1014, 650, S20, hc::CYAN, right);
+            }
+            s.txt(1014, 676, S16, line2.1, &gfx::fit_px(S16, &line2.0, 254));
+            s.txt(1014, 696, S16, hc::DIM, "R2 SELECT: zoom   MENU: menu");
         }
         // the strip, a part per tile or knob (labels and slots change only in the editor,
         // which draws everything again); switching KEYS and KNOBS clears it all
         let strip = self.keys;
-        changed(s, 16, &|h| strip.hash(h), (0, 606, SCREEN_W as i32, SCREEN_H as i32 - 606));
+        changed(s, 16, &|h| strip.hash(h), (0, 432, SCREEN_W as i32, 214));
+        // a knob's cell of the strip: two by two on each side of the LCD, 126 x 104
+        let cell = |i: i32| (if i < 4 { 12 } else { 1012 } + i % 2 * 130, 436 + i % 4 / 2 * 105);
         if self.keys {
-            // the scale's eight notes, as the D-pad and face buttons play them
-            const WORDS: [&str; 8] = ["UP", "DOWN", "LEFT", "RIGHT", "A", "B", "X", "Y"];
+            // the scale's eight notes, each where its button is on the Smart Pro: the D-pad's
+            // cross at the left, X over Y and A over B at the right
+            const WORDS: [(&str, i32, i32); 8] = [("UP", 77, 0), ("DOWN", 77, 2), ("LEFT", 12, 1), ("RIGHT", 142, 1), ("A", 1142, 1), ("B", 1077, 2), ("X", 1077, 0), ("Y", 1012, 1)];
             let map = &self.prof.map[Layer::Scale as usize];
-            for i in 0..8u8 {
-                let (x, y, w, h) = (10 + i as i32 * 126, 614, 116, 146);
-                let id = self.scale_note(i as usize);
-                let held = self.down[id as usize] > 0;
-                if !changed(s, 17 + i as usize, &|h| (true, id, held).hash(h), (x - 5, 606, w + 10, SCREEN_H as i32 - 606)) {
+            for (slot, &(word, x, row)) in WORDS.iter().enumerate() {
+                let (y, w, h) = (438 + row * 69, 126, 65);
+                let id = match map[slot] {
+                    Bind::Scale(i) => Some(self.scale_note(i as usize & 7)),
+                    _ => None,
+                };
+                let held = id.is_some_and(|id| self.down[id as usize] > 0);
+                if !changed(s, 17 + slot, &|h| (true, id, held).hash(h), (x, y, w, h)) {
                     continue;
                 }
-                let slot = (0..8).find(|&sl| map[sl] == Bind::Scale(i));
                 s.rrect(x, y, w, h, 10, if held { hc::CYAN } else { hc::LINE }, 255);
                 s.rrect(x + 2, y + 2, w - 4, h - 4, 9, if held { [110, 231, 214] } else { hc::PANEL }, 255);
+                let word_c = if held { hc::CHIP } else if slot < 4 { hc::OK } else { hc::WARN };
+                center(s, x + w / 2, y + 3, S16, word_c, word);
                 let ink = if held { hc::CHIP } else { hc::FG };
-                if let Some(sl) = slot {
-                    center(s, x + w / 2, y + 12, S16, if held { hc::CHIP } else { hc::DIM }, WORDS[sl]);
+                match id {
+                    Some(id) => center(s, x + w / 2, y + 20, B34, ink, &key_name(id - KEY0)),
+                    None => center(s, x + w / 2, y + 28, S20, ink, &gfx::fit_px(S20, &map[slot].short(), w - 12)),
                 }
-                center(s, x + w / 2, y + 44, B34, ink, &key_name(id - KEY0));
-                let under = match slot {
-                    Some(0..=3) => hc::OK,
-                    Some(_) => hc::WARN,
-                    None => hc::OFF,
-                };
-                s.rect(x + 24, y + 112, w - 48, 4, if held { hc::CHIP } else { under });
             }
         } else {
             // the eight knobs, the chosen one ringed
             for (i, (name, enc)) in KNOBS.iter().enumerate() {
-                let (cx, cy, r) = (64.0 + i as f32 * 128.0, 654.0, 34.0);
+                // (left SELECT PRESETS ALGORITHM MASTER, right KNOB1-4)
+                let (x, y) = cell(match i { 0..=2 => i as i32, 7 => 3, _ => i as i32 + 1 });
+                let (cx, cy, r) = (x as f32 + 63.0, y as f32 + 32.0, 28.0);
                 let chosen = i == self.knob;
                 let turning = enc.filter(|e| (2..=5).contains(e)).is_some_and(|e| self.turned[e as usize - 2].1.is_some());
                 let at = enc.map_or(self.master as i32, |e| self.sent[e as usize]);
-                if !changed(s, 17 + i, &|h| (false, chosen, turning, at).hash(h), (i as i32 * 128, 606, 128, SCREEN_H as i32 - 606)) {
+                if !changed(s, 17 + i, &|h| (false, chosen, turning, at).hash(h), (x, y, 126, 104)) {
                     continue;
                 }
                 s.dot(cx, cy, r, hc::PANEL2, 255);
@@ -5732,9 +5738,9 @@ impl Controls {
                     "MASTER" => "Master".into(),
                     n => format!("Knob {}", &n[4..]),
                 };
-                center(s, cx as i32, 696, S20, if chosen { hc::CYAN } else { hc::FG }, &shown);
+                center(s, cx as i32, y + 63, S20, if chosen { hc::CYAN } else { hc::FG }, &shown);
                 if let Some(l) = self.prof.label(name) {
-                    center(s, cx as i32, 726, S16, hc::DIM, &gfx::fit_px(S16, l, 122));
+                    center(s, cx as i32, y + 85, S16, hc::DIM, &gfx::fit_px(S16, l, 122));
                 }
             }
         }
@@ -5742,7 +5748,7 @@ impl Controls {
     }
 
     /// (u1) The Brick drawn with what each button does in `layer` (the overlay, the help).
-    fn diagram(&self, s: &mut Surf, x0: i32, layer: Layer) {
+    fn diagram(&self, s: &mut Surf, x0: i32, text_y: i32, layer: Layer) {
         use gfx::{AMBER, DIM, FG};
         let map = &self.prof.map[layer as usize];
         let label = |slot: usize| -> (String, gfx::Rgb) {
@@ -5755,29 +5761,30 @@ impl Controls {
             (if b == Bind::None { String::new() } else { text }, b.color())
         };
         let center = |s: &mut Surf, cx: i32, y: i32, scale: i32, c: gfx::Rgb, t: &str| {
-            let t = gfx::fit(t, 9);
-            s.text(cx - t.chars().count() as i32 * 4 * scale, y, scale, c, &t);
+            let t = gfx::fit(t, 10);
+            s.text(cx - gfx::tw(gfx::sized(scale), &t) / 2, y, scale, c, &t);
         };
         let (title, color, text): (&str, gfx::Rgb, &str) = match layer {
             Layer::Play => ("PLAY", gfx::GREEN, "Nothing held, the strip in KNOBS: left/right choose a knob, up/down turn it; the face buttons play four notes. Tap R2 for KEYS. MENU: the port menu."),
             Layer::Scale => ("SCALE", gfx::AMBER, "Nothing held, the strip in KEYS (R2 tapped): the D-pad and face buttons play eight notes of a scale. L2+R2: its root and scale. Tap R2 for KNOBS."),
             Layer::Navigate => ("NAVIGATE", gfx::BLUE, "The slider's other position (or the port menu's mode): the face buttons work the firmware's menus (A enter, B back) instead of playing notes. Customize changes it per firmware."),
             Layer::Function => ("FUNCTION", AMBER, "A button stays down while you hold it, even after you let go of L2. Keep one down and press R2: it latches (amber). Tap L2 alone to let every latch go."),
-            Layer::Knobs => ("KNOBS", gfx::BLUE, "Y X B A choose KNOB1-4, up/down turn it, and the choice is kept. Left/right: ALGORITHM, L1/R1: MASTER. On the Pro the sticks turn the knobs directly."),
+            Layer::Knobs => ("KNOBS", gfx::BLUE, "Y X B A choose KNOB1-4, up/down turn it, and the choice is kept. Left/right: ALGORITHM, L1/R1: MASTER. The sticks turn the knobs directly."),
             Layer::Keys => ("KEYS", gfx::RED, "Where the four notes sit: left/right the root key, L1/R1 an octave, up/down the shape. START: the port menu (if MENU does nothing)."),
         };
         s.round(x0 + 24, 40, 720, 600, [26, 34, 36]);
         s.text(x0 + 56, 64, 4, color, title);
         // (u3) the text under the box: 40 columns from x 40 (to 680, well inside the LCD's 768
         // and clear of the box's edge), up to five lines
-        for (i, line) in gfx::wrap(text, 40, 5).iter().enumerate() {
-            s.text(x0 + 40, 648 + i as i32 * 23, 2, DIM, line);
+        for (i, line) in gfx::wrap_px(gfx::S20, text, 464, 9).iter().enumerate() {
+            s.text(x0 + 784, text_y + i as i32 * 26, 2, DIM, line);
         }
         // a label beside a control: large if it fits, else smaller (right-aligned to x if `right`)
         let side = |s: &mut Surf, x: i32, y: i32, right: bool, room: i32, c: gfx::Rgb, t: &str| {
             let n = t.chars().count() as i32;
+            let n = n.min(gfx::tw(gfx::S26, t) / 24 + 1);
             let (scale, t) = if n * 24 <= room { (3, t.to_string()) } else { (2, gfx::fit(t, (room / 16) as usize)) };
-            let w = t.chars().count() as i32 * 8 * scale;
+            let w = gfx::tw(gfx::sized(scale), &t);
             s.text(if right { x - w } else { x }, y - 4 * scale, scale, c, &t);
         };
         // the shoulders
@@ -5845,10 +5852,10 @@ impl Controls {
         let mut extra = Vec::new();
         if PRO.load(Ordering::Relaxed) {
             let st = |v: usize, h: usize| format!("{} ^v  {} <>", label(v).0, label(h).0);
-            extra.push(format!("left stick  {}   L3 {}", st(STICK0, STICK0 + 1), label(12).0));
-            extra.push(format!("right stick {}   R3 {}", st(STICK0 + 2, STICK0 + 3), label(13).0));
+            extra.push(format!("left stick  {}", st(STICK0, STICK0 + 1)));
+            extra.push(format!("right stick {}", st(STICK0 + 2, STICK0 + 3)));
         }
-        if evin::KEYS.load(Ordering::Relaxed) {
+        if slot_shown(14) {
             extra.push(format!("F1 {}   F2 {}", label(14).0, label(15).0));
         }
         for (i, line) in extra.iter().enumerate() {
@@ -5860,7 +5867,7 @@ impl Controls {
     /// its middle).
     fn draw_overlay(&self, s: &mut Surf) {
         s.clear([18, 24, 26]);
-        self.diagram(s, ((SCREEN_W - LCD_PX) / 2) as i32, self.layer());
+        self.diagram(s, 0, 64, self.layer());
     }
 
     /// (u1) The port menu, the help, or the editor, over the whole screen.
@@ -5870,15 +5877,14 @@ impl Controls {
             Screen::Edit(_) => self.draw_editor(s),
             Screen::Help(l) => {
                 s.clear([12, 18, 20]);
-                self.diagram(s, 0, LAYERS[l]);
+                self.diagram(s, 0, 496, LAYERS[l]);
                 // the layers at the right
-                let x = LCD_PX as i32 + 8;
-                s.text(x, 24, 2, GREEN, "WHAT THE");
-                s.text(x, 46, 2, GREEN, "BUTTONS DO");
+                let x = 784;
+                s.text(x, 46, 2, GREEN, "WHAT THE BUTTONS DO");
                 for (i, name) in LAYER_TITLES.iter().enumerate() {
                     let y = 100 + i as i32 * 40;
                     if i == l {
-                        s.rect(LCD_PX as i32, y - 8, SIDE_W as i32, 34, SEL);
+                        s.rect(768, y - 8, 488, 34, SEL);
                     }
                     s.text(x, y, 2, if i == l { FG } else { DIM }, name);
                 }
@@ -5890,7 +5896,7 @@ impl Controls {
                 s.clear([12, 18, 20]);
                 let sel = if let Screen::Menu(sel) = self.screen { sel } else { 0 };
                 s.text(48, 40, 4, GREEN, "FM-1");
-                s.text(48 + 5 * 32, 52, 2, DIM, &gfx::fit(&self.file.firmware, 40));
+                s.text(140, 50, 2, DIM, &gfx::fit(&self.file.firmware, 40));
                 let slider = evin::slider_navigate().is_some();
                 let rows = [
                     "Help: what the buttons do".to_string(),
@@ -5905,14 +5911,14 @@ impl Controls {
                         let (now, set) = (Output::from(OUTPUT.load(Ordering::Relaxed)), Output::load());
                         let dac = DAC.lock().ok().and_then(|d| d.clone());
                         let what = match set {
-                            Output::Brick => "Brick",
+                            Output::Brick => "Smart Pro",
                             Output::Usb => "USB DAC",
-                            Output::Both => "Brick + USB DAC",
+                            Output::Both => "Smart Pro + USB DAC",
                         };
                         let when = if now != set {
                             " (next start)"
                         } else if set != Output::Brick && dac.is_none() {
-                            " (no DAC: Brick)"
+                            " (no DAC: Smart Pro)"
                         } else {
                             ""
                         };
@@ -5923,29 +5929,28 @@ impl Controls {
                     "Close".into(),
                 ];
                 for (i, row) in rows.iter().enumerate() {
-                    let y = 110 + i as i32 * 46;
+                    let y = 100 + i as i32 * 43;
                     if i == sel {
-                        s.round(32, y - 10, 960, 44, SEL);
+                        s.round(32, y - 9, 1216, 41, SEL);
                     }
                     s.text(56, y, 3, if i == sel { FG } else { DIM }, row);
                 }
                 let notes = [
                     "up/down choose, A take it, B or MENU close".to_string(),
                     "Latency: Stable if you hear clicks, Fast for less delay. Sound: a USB-C DAC or headphones, plugged in first.".into(),
-                    "F1 goes back to the firmwares at any time (the save is written first).".into(),
                     "If MENU does nothing on your device: hold L2 and R2 and press START.".into(),
                     if slider { "The slider sets PLAY or NAVIGATE; this row changes it until it moves.".into() } else { "Mode: NAVIGATE turns the face buttons into the firmware's menu keys.".into() },
                 ];
-                let mut y = 530;
+                let mut y = 500;
                 for (i, note) in notes.iter().enumerate() {
-                    for line in gfx::wrap(note, 60, 2) {
+                    for line in gfx::wrap_px(gfx::S20, note, 1180, 2) {
                         s.text(48, y, 2, if i == 0 { FG } else { DIM }, &line);
                         y += 24;
                     }
                     y += 6;
                 }
                 if self.prof.map != Profile::default_map() {
-                    s.text(48, 700, 2, AMBER, "This firmware has its own layout (Customize buttons shows it).");
+                    s.text(48, 688, 2, AMBER, "This firmware has its own layout (Customize buttons shows it).");
                 }
             }
         }
@@ -5956,7 +5961,7 @@ impl Controls {
         use gfx::{AMBER, DIM, FG, GREEN, SEL};
         s.clear([10, 16, 18]);
         s.text(24, 12, 3, GREEN, "CUSTOMIZE BUTTONS");
-        s.text(24 + 18 * 24, 18, 2, DIM, &gfx::fit(&format!("for {}", self.file.firmware), 34));
+        s.text(300, 18, 2, DIM, &gfx::fit(&format!("for {}", self.file.firmware), 34));
         let def = Profile::default_map();
         let edit = if let Screen::Edit(e) = self.screen { e } else { Edit::Menu(0) };
         match edit {
@@ -5965,14 +5970,14 @@ impl Controls {
                 let choices = bind_choices(slot >= STICK0);
                 const GROUPS: [&str; 8] = ["", "buttons", "four notes", "encoders, pot", "knob focus", "the port", "the notes' place", "a fixed key"];
                 for (row, i) in (top..choices.len()).take(CHOOSE_ROWS).enumerate() {
-                    let y = 96 + row as i32 * 26;
+                    let y = 90 + row as i32 * 26;
                     let (group, bind) = choices[i];
                     if i == sel {
                         s.rect(16, y - 4, SCREEN_W as i32 - 32, 24, SEL);
                     }
                     let mark = if def[layer][slot] == bind { "  (default)" } else if self.prof.map[layer][slot] == bind { "  (now)" } else { "" };
                     s.text(32, y, 2, if i == sel { FG } else { DIM }, &gfx::fit(&format!("{}{mark}", self.describe(bind)), 40));
-                    s.text(700, y, 2, DIM, GROUPS[group as usize]);
+                    s.text(860, y, 2, DIM, GROUPS[group as usize]);
                 }
             }
             _ => {
@@ -5980,7 +5985,7 @@ impl Controls {
                 for (i, row) in EDIT_ROWS.iter().enumerate() {
                     let y = 52 + i as i32 * 26;
                     if menu_sel == Some(i) {
-                        s.rect(16, y - 4, 700, 24, SEL);
+                        s.rect(16, y - 4, 900, 24, SEL);
                     }
                     let value = match i {
                         1 => format!(": {}  (< >)", if self.edit_nav { "NAVIGATE" } else { "PLAY" }),
@@ -6001,10 +6006,10 @@ impl Controls {
                 }
                 // the layout: a column per layer, changed ones in amber
                 let held = self.layer_for(self.edit_nav) as usize;
-                let y0 = 268;
+                let y0 = 258;
                 let slots: Vec<usize> = (0..NSLOTS).filter(|&i| slot_shown(i)).collect();
                 for (l, title) in LAYER_NAMES.iter().enumerate() {
-                    let x = 8 + l as i32 * 203;
+                    let x = 16 + l as i32 * 209;
                     if edit == Edit::Capture && l == held {
                         s.rect(x - 4, y0 - 6, 202, 28 + slots.len() as i32 * 20, SEL);
                     }
@@ -6014,15 +6019,16 @@ impl Controls {
                         let fixed = LAYERS[l] == Layer::Keys && i == 10;
                         let color = if fixed { DIM } else if b != def[l][i] { AMBER } else { FG };
                         let text = if fixed { "menu".to_string() } else { b.short() };
-                        s.text(x, y0 + 24 + row as i32 * 20, 2, color, &gfx::fit(&format!("{:<2} {text}", SLOT_SHORT[i]), 12));
+                        s.text(x, y0 + 24 + row as i32 * 20, 2, DIM, SLOT_SHORT[i]);
+                        s.text(x + 40, y0 + 24 + row as i32 * 20, 2, color, &gfx::fit(&text, 14));
                     }
                 }
                 let y = y0 + 30 + slots.len() as i32 * 20;
                 s.text(8, y, 1, DIM, "L2, R2 and MENU are fixed; so is L2+R2+START (port menu). Labels (\"KNOB1 = Cutoff\"): the [labels] part of the file.");
             }
         }
-        for (i, line) in gfx::wrap(&self.edit_note, 62, 1).iter().enumerate() {
-            s.text(16, 722 + 20 * i as i32, 2, AMBER, line);
+        for (i, line) in gfx::wrap_px(gfx::S20, &self.edit_note, 1240, 1).iter().enumerate() {
+            s.text(16, 668 + 20 * i as i32, 2, AMBER, line);
         }
         let keys = match edit {
             Edit::Choose { .. } => "up/down  < > group  L1/R1 page  A take  B back",
@@ -6030,7 +6036,7 @@ impl Controls {
             Edit::ConfirmReset => "A reset  B keep",
             _ => "up/down  A or < > change  B done",
         };
-        s.text(16, 746, 2, FG, keys);
+        s.text(16, 694, 2, FG, keys);
     }
 }
 
@@ -6045,12 +6051,8 @@ fn label_modifier_held(layer: Layer, pad: Pad) -> bool {
 /// (u4) The chrome's parts: the header, the 14 tiles, the status, the strip and its 8 tiles.
 const CHROME_PARTS: usize = 25;
 
-fn lcd_rect(zoom: bool) -> Rect {
-    if zoom {
-        Rect::new(((SCREEN_W - LCD_PX) / 2) as i32, 0, LCD_PX, LCD_PX)
-    } else {
-        Rect::new(256, 8, 512, 512)
-    }
+fn lcd_rect(_zoom: bool) -> Rect {
+    Rect::new(SIDE_W as i32, 0, LCD_PX, LCD_PX)
 }
 
 /// The pictures in the README: the real UI (tiles, strip, menu, help) with a made-up synth
@@ -6224,9 +6226,10 @@ fn run_live(
     eprintln!("Creating LCD texture");
     let creator = canvas.texture_creator();
     let mut display = creator
-        .create_texture_streaming(PixelFormatEnum::RGBA32, LCD, LCD)
+        .create_texture_streaming(PixelFormatEnum::RGBA32, LCD_PX, LCD_PX)
         .map_err(|error| error.to_string())?;
-    let mut pixels = vec![0; (LCD * LCD * 4) as usize];
+    let mut smooth = smooth::Smooth::new();
+    let (mut smooths, mut smooth_time, mut smooth_most) = (0u32, Duration::ZERO, Duration::ZERO);
     let mut fb_copy: Vec<u16> = Vec::new();
     // (deep8) the column right of the LCD is a texture: made when a layer or a selection in it
     // changes, and only copied for a frame. (u1) The overlay (over the LCD) and the port menu,
@@ -6423,29 +6426,29 @@ fn run_live(
             }
             frame = copied.map(|(no, lo, hi)| {
                 rows_taken += hi - lo;
-                for (dst, &src) in pixels[lo * w * 4..hi * w * 4].chunks_exact_mut(4).zip(&fb_copy[lo * w..hi * w]) {
-                    let red = (src >> 11) as u8;
-                    let green = ((src >> 5) & 63) as u8;
-                    let blue = (src & 31) as u8;
-                    dst.copy_from_slice(&[
-                        (red << 3) | (red >> 2),
-                        (green << 2) | (green >> 4),
-                        (blue << 3) | (blue >> 2),
-                        255,
-                    ]);
-                }
                 (no, lo, hi)
             });
         }
         if frame.is_some() || redraw {
             if let Some((no, lo, hi)) = frame {
-                let w = LCD as usize;
                 shown = no;
                 next_frame = now + frame_interval;
-                if lo < hi {
-                    display
-                        .update(Rect::new(0, lo as i32, LCD, (hi - lo) as u32), &pixels[lo * w * 4..hi * w * 4], (LCD * 4) as usize)
-                        .map_err(|error| error.to_string())?;
+                if lo < hi && fb_copy.len() == (LCD * LCD) as usize {
+                    let at = Instant::now();
+                    if let Some((lo, hi)) = smooth.frame(&fb_copy) {
+                        let pitch = LCD_PX as usize * 4;
+                        display
+                            .update(Rect::new(0, lo as i32, LCD_PX, (hi - lo) as u32), &smooth.px[lo * pitch..hi * pitch], pitch)
+                            .map_err(|error| error.to_string())?;
+                    }
+                    let took = at.elapsed();
+                    (smooths, smooth_time, smooth_most) = (smooths + 1, smooth_time + took, smooth_most.max(took));
+                    // (never more than about half of this thread's time: a busy picture is shown less often)
+                    next_frame = next_frame.max(now + took * 2);
+                    if smooths == 150 {
+                        eprintln!("Smooth: {} LCD frames, {:.1} ms each, longest {:.1} ms", smooths, smooth_time.as_secs_f64() * 1000.0 / smooths as f64, smooth_most.as_secs_f64() * 1000.0);
+                        (smooths, smooth_time, smooth_most) = (0, Duration::ZERO, Duration::ZERO);
+                    }
                 }
                 frames += 1;
             }
@@ -6486,8 +6489,8 @@ fn run_live(
                         for y in 0..r.height() as usize {
                             for x in 0..r.width() as usize {
                                 let to = ((y + r.y() as usize) * SCREEN_W as usize + x + r.x() as usize) * 4;
-                                let from = ((y * LCD as usize / r.height() as usize) * LCD as usize + x * LCD as usize / r.width() as usize) * 4;
-                                shot.px[to..to + 4].copy_from_slice(&pixels[from..from + 4]);
+                                let from = (y * LCD_PX as usize + x) * 4;
+                                shot.px[to..to + 4].copy_from_slice(&smooth.px[from..from + 4]);
                             }
                         }
                     }
@@ -7390,9 +7393,8 @@ fn test_script(sdl: &sdl2::Sdl) -> Result<(), String> {
 /// at whole multiples of their size. The picker, the column beside the LCD and the help are drawn
 /// here and uploaded as textures when they change (drawing text as SDL points cost the emulator
 /// speed: section 12).
+mod smooth;
 mod gfx {
-    use font8x8::{UnicodeFonts, BASIC_FONTS, GREEK_FONTS, LATIN_FONTS};
-
     pub type Rgb = [u8; 3];
     pub const FG: Rgb = [220, 237, 228];
     pub const DIM: Rgb = [128, 158, 146];
@@ -7445,28 +7447,22 @@ mod gfx {
             }
         }
 
-        /// `s` from (x, y) down and right, each glyph 8 x `scale` pixels square.
-        pub fn text(&mut self, mut x: i32, y: i32, scale: i32, c: Rgb, s: &str) {
-            for ch in s.chars() {
-                for (row, bits) in glyph(ch).into_iter().enumerate() {
-                    for col in (0..8).filter(|col| bits & (1 << col) != 0) {
-                        self.rect(x + col * scale, y + row as i32 * scale, scale, scale, c);
-                    }
-                }
-                x += 8 * scale;
-            }
+        /// (Smart Pro version) `s` in Barlow, in the place of the old 8 x `scale` pixel letters:
+        /// its middle where theirs was.
+        pub fn text(&mut self, x: i32, y: i32, scale: i32, c: Rgb, s: &str) {
+            let size = sized(scale);
+            self.txt(x, y + 4 * scale - line_h(size) / 2, size, c, s);
         }
     }
 
-    fn glyph(ch: char) -> [u8; 8] {
-        let ch = match ch {
-            '\u{2010}'..='\u{2015}' | '\u{2212}' => '-',
-            '\u{2018}' | '\u{2019}' | '\u{2032}' => '\'',
-            '\u{201c}' | '\u{201d}' | '\u{2033}' => '"',
-            '\u{a0}' | '\u{2009}' | '\u{202f}' => ' ',
-            ch => ch,
-        };
-        BASIC_FONTS.get(ch).or_else(|| LATIN_FONTS.get(ch)).or_else(|| GREEK_FONTS.get(ch)).or_else(|| BASIC_FONTS.get('?')).unwrap_or([0; 8])
+    /// The Barlow size that stands for the old letters at `scale`.
+    pub fn sized(scale: i32) -> usize {
+        match scale {
+            1 => S16,
+            2 => S20,
+            3 => S26,
+            _ => B34,
+        }
     }
 
     /// `s` in at most `cols` letters: cut with ".." if longer.
@@ -9138,7 +9134,7 @@ mod evin {
 
     impl Default for Conf {
         fn default() -> Conf {
-            Conf { f1: 59, f2: 60, slider: 1, slider_play: 0, sdl_f1: 0, sdl_f2: 1, leds: "on".into(), led_f1: 9, led_f2: 8 }
+            Conf { f1: 59, f2: 60, slider: 1, slider_play: 0, sdl_f1: 254, sdl_f2: 255, leds: "on".into(), led_f1: 9, led_f2: 8 }
         }
     }
 
